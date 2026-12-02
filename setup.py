@@ -18,7 +18,6 @@ setup(
         "proton-core",
         "proton-vpn-api-core",
         "proton-keyring-linux",
-        "proton-vpn-local-agent",
         "click",
         "dbus-fast",
         "tabulate"
@@ -31,7 +30,9 @@ setup(
             "pytest-coverage",
             "proton-core-internal",
             "flake8",
-            "pylint"
+            "pylint",
+            "behave",
+            "parse"
         ]
     },
     packages=find_namespace_packages(include=["proton.vpn.*"]),
