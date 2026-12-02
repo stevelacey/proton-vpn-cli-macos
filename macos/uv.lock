@@ -440,7 +440,7 @@ provides-extras = ["test"]
 
 [[package]]
 name = "proton-vpn-api-core"
-version = "5.8.11"
+version = "6.2.0"
 source = { editable = "vendor/python-proton-vpn-api-core" }
 dependencies = [
     { name = "cryptography", marker = "sys_platform == 'darwin'" },
