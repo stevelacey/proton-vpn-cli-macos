@@ -478,7 +478,7 @@ provides-extras = ["development"]
 
 [[package]]
 name = "proton-vpn-cli"
-version = "1.0.5"
+version = "1.1.2"
 source = { editable = "../" }
 dependencies = [
     { name = "click", marker = "sys_platform == 'darwin'" },
@@ -490,15 +490,16 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "behave", marker = "extra == 'development'" },
     { name = "click" },
     { name = "dbus-fast" },
     { name = "flake8", marker = "extra == 'development'" },
     { name = "packaging", marker = "extra == 'development'" },
+    { name = "parse", marker = "extra == 'development'" },
     { name = "proton-core" },
     { name = "proton-core-internal", marker = "extra == 'development'" },
     { name = "proton-keyring-linux" },
     { name = "proton-vpn-api-core" },
-    { name = "proton-vpn-local-agent" },
     { name = "pylint", marker = "extra == 'development'" },
     { name = "pytest", marker = "extra == 'development'" },
     { name = "pytest-asyncio", marker = "extra == 'development'" },
