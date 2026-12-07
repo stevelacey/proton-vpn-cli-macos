@@ -1,21 +1,19 @@
 """Helpers the steps and hooks share: execute a command (protonvpn, nmcli...), read the test accounts and the VPN
-connections."""
+connections. The commands run on machine: the machine the plugin leased for the scenario (environment.py sets it),
+None: this machine."""
 
-import contextlib
-import fcntl
 import os
-import pty
-import select
-import signal
+import shlex
 import subprocess
-import termios
-import time
 from dataclasses import dataclass
 
 # The CLI names its NetworkManager connections "ProtonVPN <server>", e.g. "ProtonVPN SE#10".
 VPN_CONNECTION_PREFIX = "ProtonVPN"
-PASSWORD_PROMPT = b"Password:"
 TIMEOUT = 60
+# What getpass prints on stderr when stdin is not a terminal.
+GETPASS_PROMPT = "Warning: Password input may be echoed.\nPassword: \n"
+
+machine = None  # the scenario's leased machine (its run), set by environment.py
 
 
 def execute_command_with_args(command: str, args: list[str]) -> subprocess.CompletedProcess[str]:
@@ -24,6 +22,8 @@ def execute_command_with_args(command: str, args: list[str]) -> subprocess.Compl
     In a session of its own, without a terminal: a prompt reads an empty stdin and fails instead of waiting for the
     terminal behave runs in.
     """
+    if machine:
+        return machine.run(shlex.join([command, *args]), timeout=TIMEOUT)
     return subprocess.run([command, *args], stdin=subprocess.DEVNULL, capture_output=True, text=True,
                           start_new_session=True, timeout=TIMEOUT, check=False)
 
@@ -34,51 +34,19 @@ def execute_protonvpn_with_args(args: list[str]) -> subprocess.CompletedProcess[
 
 
 def execute_protonvpn_with_args_and_password(args: list[str], password: str) -> subprocess.CompletedProcess[str]:
-    """Execute `protonvpn <args>` and type password at its password prompt, return its exit code, stdout and stderr.
+    """Execute `protonvpn <args>` with password on its stdin, return its exit code, stdout and stderr.
 
-    protonvpn gets a terminal of its own (a pty), as when a user types: the prompt goes to that terminal, so stdout and
-    stderr hold only the CLI's output. A command that exits without prompting gets nothing typed.
+    Without a terminal, getpass reads the password from stdin and prompts on stderr: that prompt is dropped, so stderr
+    holds only the CLI's output. Python's GetPassWarning is off too.
     """
-    command = ["protonvpn", *args]
-    terminal, command_terminal = pty.openpty()
-    try:
-        process = subprocess.Popen(
-            command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-            start_new_session=True, pass_fds=(command_terminal,),
-            preexec_fn=lambda: fcntl.ioctl(command_terminal, termios.TIOCSCTTY, 0),  # noqa: PLW1509 behave: one thread
-        )
-        os.close(command_terminal)
-        try:
-            if _wait_for_password_prompt(terminal, process):
-                os.write(terminal, f"{password}\n".encode())
-            stdout, stderr = process.communicate(timeout=TIMEOUT)
-        except BaseException:
-            # Don't leave protonvpn running (half-connected, at a prompt) for the next scenarios.
-            with contextlib.suppress(ProcessLookupError):  # already gone
-                os.killpg(process.pid, signal.SIGKILL)
-            process.communicate()
-            raise
-    finally:
-        os.close(terminal)
-    return subprocess.CompletedProcess(command, process.returncode, stdout, stderr)
-
-
-def _wait_for_password_prompt(terminal: int, process: subprocess.Popen[str]) -> bool:
-    """Read the terminal until it shows PASSWORD_PROMPT: True; False if the process exits first."""
-    shown = b""
-    deadline = time.monotonic() + TIMEOUT
-    while PASSWORD_PROMPT not in shown:
-        if process.poll() is not None:
-            return False
-        if time.monotonic() > deadline:
-            process.kill()
-            raise TimeoutError(f"No {PASSWORD_PROMPT.decode()!r} prompt in {TIMEOUT}s, the terminal shows {shown!r}")
-        if select.select([terminal], [], [], 0.1)[0]:
-            try:
-                shown += os.read(terminal, 1024)
-            except OSError:
-                return False
-    return True
+    command = ["env", "PYTHONWARNINGS=ignore::getpass.GetPassWarning", "protonvpn", *args]
+    if machine:
+        result = machine.run(shlex.join(command), stdin=password, timeout=TIMEOUT)
+    else:
+        result = subprocess.run(command, input=password, capture_output=True, text=True, start_new_session=True,
+                                timeout=TIMEOUT, check=False)
+    result.stderr = result.stderr.removeprefix(GETPASS_PROMPT)
+    return result
 
 
 @dataclass(frozen=True)
@@ -108,3 +76,4 @@ def get_vpn_connections() -> list[str]:
 
 def vpn_connection_is_active() -> bool:
     return bool(get_vpn_connections())
+

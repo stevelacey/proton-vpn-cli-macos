@@ -9,7 +9,7 @@ small working example against the `protonvpn` CLI: sign in, sign out, connect.
 ## The files
 
 ```
-behave.ini                      behave's settings (repo root: run behave from there)
+setup.cfg                       behave's settings (repo root: run behave from there)
 tests/features/
   signin_signout.feature        scenarios: Rule, Background, Scenario Outline, tagged Examples
   connect.feature               scenarios: tags (@plus_user, @free_user, @slow, @skip), Examples tables
@@ -62,8 +62,8 @@ Then the exit code is 0
 `"""` opens a multi-line text (a docstring), the step reads it as `context.text`. In a Scenario Outline, a `<name>`
 that is an Examples column is replaced by the row's value before the step runs, the others stay placeholders.
 
-`and I type "..."` runs protonvpn in a terminal of its own (a pty) and types at its password prompt, as a user does:
-the prompt goes to that terminal, so stdout and stderr hold only the CLI's output and are matched exactly.
+`and I type "..."` gives the text to protonvpn on stdin, its password prompt is dropped from stderr: stdout and stderr
+hold only the CLI's output and are matched exactly.
 
 ## Test accounts in steps
 
@@ -126,6 +126,15 @@ python3 -m behave -n "Sign out"                            # scenarios whose nam
 python3 -m behave --dry-run                                # check every step has a definition, run nothing
 python3 -m behave --stop                                   # stop at the first failure
 ```
+
+## Running on gluon VMs
+
+With gluon installed, each scenario runs on a VM of its own, reset after it:
+by default from gluon's default provision (`cli@debian-13`, the released proton-vpn-cli), else from
+`-D gluon-provision=NAME`. Without gluon, they run on this machine. `environment.py` does not know gluon: it runs the
+hooks of the installed plugin of the `behave.machines` entry point group, which puts the scenario's machine in
+`context.vm`. Options and `-D gluon-*` overrides:
+`python3 -c 'import gluon.behave; help(gluon.behave)'`.
 
 `--dry-run` lists every step as untested. It can also report a Rule holding a Scenario Outline as failed: a behave
 1.3 reporting quirk, nothing ran.
