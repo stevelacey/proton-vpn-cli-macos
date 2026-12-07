@@ -440,7 +440,7 @@ provides-extras = ["test"]
 
 [[package]]
 name = "proton-vpn-api-core"
-version = "6.2.0"
+version = "6.3.0"
 source = { editable = "vendor/python-proton-vpn-api-core" }
 dependencies = [
     { name = "cryptography", marker = "sys_platform == 'darwin'" },
@@ -478,7 +478,7 @@ provides-extras = ["development"]
 
 [[package]]
 name = "proton-vpn-cli"
-version = "1.1.2"
+version = "1.1.3"
 source = { editable = "../" }
 dependencies = [
     { name = "click", marker = "sys_platform == 'darwin'" },
