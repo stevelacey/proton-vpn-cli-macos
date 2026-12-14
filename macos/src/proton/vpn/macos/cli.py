@@ -35,13 +35,13 @@ from proton.vpn.core.registry import Registry
 
 from proton.vpn.macos import privileged
 from proton.vpn.macos.keychain import KeychainKeyring
-from proton.vpn.macos.killswitch import PfKillSwitch
 
 
 def create_registry() -> Registry:
-    """Registers the macOS connection backend in place of NetworkManager's."""
+    """Registers the macOS connection and kill switch backends in place of NetworkManager's."""
     registry = Registry()
     registry.register_from_module("proton.vpn.macos.wireguard")
+    registry.register_from_module("proton.vpn.macos.killswitch")
     return registry
 
 
@@ -167,7 +167,6 @@ def install():
     # Setting these up front stops the loader from importing the Linux
     # implementations that api-core declares as entry points.
     Loader.set_all("keyring", {"keychain": KeychainKeyring, "json": KeyringBackendJsonFiles})
-    Loader.set_all("killswitch", {"pf": PfKillSwitch})
     Loader.set_all("split_tunneling", {})
 
 

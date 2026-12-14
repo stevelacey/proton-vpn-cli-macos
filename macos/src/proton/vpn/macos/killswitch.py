@@ -98,13 +98,22 @@ class PfKillSwitch(KillSwitch):
     async def disable_ipv6_leak_protection(self):
         pass
 
-    @staticmethod
-    def _get_priority() -> int:
+    @classmethod
+    def get_key(cls) -> str:
+        return "killswitch-pf"
+
+    @classmethod
+    def get_priority(cls) -> int:
         return 100
 
-    @staticmethod
-    def _validate(validate_params: Optional[dict] = None):
+    @classmethod
+    def validate(cls) -> bool:
         return True
+
+
+def register(registry):
+    """Registers the pf kill switch in the given registry."""
+    registry.register(PfKillSwitch)
 
 
 def is_enabled() -> bool:

@@ -5,6 +5,7 @@ import sys
 import pytest
 
 from proton.vpn.macos import cli, wireguard, privileged
+from proton.vpn.macos import killswitch as cli_killswitch
 
 
 @pytest.fixture
@@ -26,6 +27,7 @@ def test_create_registry_registers_the_macos_backend(monkeypatch):
     monkeypatch.setattr(wireguard.WgQuickWireguard, "validate", classmethod(lambda cls: True))
     registry = cli.create_registry()
     assert registry.get("wireguard").backend == "wgquick"
+    assert registry.get("killswitch-pf") is cli_killswitch.PfKillSwitch
 
 
 def test_install_plugs_in_the_macos_backends(monkeypatch):
@@ -35,7 +37,7 @@ def test_install_plugs_in_the_macos_backends(monkeypatch):
     from proton.vpn.cli.commands import server
     monkeypatch.setattr(server, "wait_for_current_tasks", server.wait_for_current_tasks)
     cli.install()
-    assert registered["killswitch"] == {"pf": cli.PfKillSwitch}
+    assert "killswitch" not in registered
     assert registered["keyring"]["keychain"] is cli.KeychainKeyring
     assert registered["split_tunneling"] == {}
     assert cli.ProtonVPNAPI.create_registry() is not None

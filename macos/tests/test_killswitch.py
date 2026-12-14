@@ -95,8 +95,18 @@ def test_ipv6_leak_protection_is_a_no_op_and_backend_is_valid():
     switch = PfKillSwitch()
     asyncio.run(switch.enable_ipv6_leak_protection())
     asyncio.run(switch.disable_ipv6_leak_protection())
-    assert PfKillSwitch._get_priority() == 100
-    assert PfKillSwitch._validate()
+    assert PfKillSwitch.get_priority() == 100
+    assert PfKillSwitch.get_key() == "killswitch-pf"
+    assert PfKillSwitch.validate()
+    assert PfKillSwitch.supports_vpn_protocol("wireguard")
+
+
+def test_registry_picks_the_pf_kill_switch(monkeypatch):
+    from proton.vpn.core.registry import Registry
+    from proton.vpn.killswitch.backends import get_kill_switch_backend
+    registry = Registry()
+    registry.register_from_module("proton.vpn.macos.killswitch")
+    assert get_kill_switch_backend(registry, "wireguard") is PfKillSwitch
 
 
 def test_paths_live_under_protons_cache(tmp_path, monkeypatch):
