@@ -714,6 +714,17 @@ def test_signin_from_stdin_reports_errors(monkeypatch, capsys):
     assert capsys.readouterr().out.splitlines() == ["2fa invalid", "error Invalid credentials"]
 
 
+def test_signin_from_stdin_stops_at_a_human_verification(monkeypatch, capsys):
+    monkeypatch.setattr(sys, "stdin", io.StringIO("steve\nsecret\n"))
+    written = fake_pty(monkeypatch, [
+        "Password:", "To sign in, complete the verification in your browser:\n\n  https://verify.example\n\n",
+        "Press Enter once you've completed it"], status=1)
+    vpn.signin_from_stdin()
+    assert written == ["secret\n", "\x03"]
+    assert capsys.readouterr().out == (
+        "error Proton asks for a human verification. Sign in with 'protonvpn signin steve' in a terminal.\n")
+
+
 def test_signin_from_stdin_without_output(monkeypatch, capsys):
     monkeypatch.setattr(sys, "stdin", io.StringIO("steve\nwrong\n"))
     fake_pty(monkeypatch, [], status=1)

@@ -384,6 +384,7 @@ def signin_from_stdin():
 
     username = sys.stdin.readline().strip()
     password = sys.stdin.readline().rstrip("\n")
+    verification = False
     pid, fd = pty.fork()
     if pid == 0:
         os.execv(sys.executable, [sys.executable, "-m", "proton.vpn.macos.cli", "signin", username, "--totp"])
@@ -405,7 +406,16 @@ def signin_from_stdin():
             reply("2fa invalid" if "Invalid two-factor" in output else "2fa")
             os.write(fd, (sys.stdin.readline().strip() + "\n").encode())
             output = ""
+        elif output.rstrip().endswith("Press Enter once you've completed it"):
+            # A human verification is completed in a browser and then confirmed at a terminal. Ctrl+C
+            # ends the command, which signs out the session Proton's API is holding.
+            os.write(fd, b"\x03")
+            verification = True
+            output = ""
     _, status = os.waitpid(pid, 0)
+    if verification:
+        reply(f"error Proton asks for a human verification. Sign in with 'protonvpn signin {username}' in a terminal.")
+        return
     found = re.search(r"Successfully signed in as '(.+)'", output)
     if status == 0 and found:
         reply(f"ok {found.group(1)}")
