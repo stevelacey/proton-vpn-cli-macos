@@ -11,7 +11,7 @@ on:
 jobs:
   build:
     name: Build wheel
-    runs-on: macos-latest
+    runs-on: ${{ vars.MAC_RUNNER || 'macos-latest' }}
     defaults:
       run:
         working-directory: macos
