@@ -67,9 +67,25 @@ def build_platform(universal: bool) -> Path:
     return so
 
 
+def capped(requirement: str, package: str) -> str:
+    """
+    The requirement pinned to the major version we build and test with, e.g. sentry-sdk>=3.1.0,<4,
+    so a new major release can't break installs before we've tried it (0.x caps the minor).
+    """
+    try:
+        installed = importlib.metadata.version(package)
+    except importlib.metadata.PackageNotFoundError:
+        return requirement
+    parts = [int(n) for n in re.findall(r"\d+", installed)[:2]] + [0]
+    below = f"0.{parts[1] + 1}" if parts[0] == 0 else str(parts[0] + 1)
+    marker = requirement.split(";", 1)[1].strip() if ";" in requirement else ""
+    name = re.match(r"[A-Za-z0-9._-]+(\[[^\]]*\])?", requirement).group(0)
+    return f"{name}>={installed},<{below}" + (f"; {marker}" if marker else "")
+
+
 def dependencies() -> list[str]:
-    """What the bundled packages need from PyPI, from their installed metadata."""
-    found = []
+    """What the bundled packages need from PyPI, from their installed metadata, each capped at its major."""
+    found = {}
     for name in BUNDLED:
         for requirement in importlib.metadata.requires(name) or []:
             if "extra ==" in requirement:
@@ -77,9 +93,8 @@ def dependencies() -> list[str]:
             package = re.split(r"[\s<>=!~;\[]", requirement, maxsplit=1)[0].lower()
             if package.startswith("proton-") or package in LINUX_ONLY:
                 continue
-            if requirement not in found:
-                found.append(requirement)
-    return sorted(found, key=str.lower)
+            found.setdefault(package, capped(requirement, package))
+    return sorted(found.values(), key=str.lower)
 
 
 def pyproject(version: str) -> str:
