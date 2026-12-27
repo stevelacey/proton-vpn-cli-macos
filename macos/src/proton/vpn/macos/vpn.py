@@ -660,7 +660,8 @@ def protonvpn(*args):
     with cli.locked():
         if args and args[0] == "connect":
             drop_dead_tunnel()
-        cli_main(allow_concurrency=True, cli_args=list(args))
+        with cli.explain_keychain_locked():
+            cli_main(allow_concurrency=True, cli_args=list(args))
     if args and args[0] in ("connect", "config"):
         keep_watching()
 

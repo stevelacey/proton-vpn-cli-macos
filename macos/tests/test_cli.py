@@ -183,3 +183,30 @@ def test_unexpected_errors_point_to_the_forks_issues(monkeypatch, capsys):
     )
     # The rest of click is still click.
     assert proton_cli.click.Abort is __import__("click").Abort
+
+
+def test_main_explains_a_locked_keychain(proton_main, monkeypatch, capsys):
+    import proton.vpn.cli
+    from proton.vpn.macos.keychain import KeychainLocked
+
+    def fail(**kwargs):
+        try:
+            raise KeychainLocked()
+        except KeychainLocked:
+            cli._report_errors_here()
+            proton.vpn.cli.click.echo("An unexpected error occurred.\nIf the error persists ... os=Linux")
+            raise
+
+    monkeypatch.setattr(proton.vpn.cli, "main", fail)
+    monkeypatch.setattr(sys, "argv", ["protonvpn", "signin", "someone"])
+    with pytest.raises(SystemExit, match="Error: Your login keychain is locked"):
+        cli.main()
+    assert "unexpected" not in capsys.readouterr().out
+
+
+def test_main_passes_other_errors_on(proton_main, monkeypatch):
+    import proton.vpn.cli
+    monkeypatch.setattr(proton.vpn.cli, "main", lambda **kw: (_ for _ in ()).throw(RuntimeError("boom")))
+    monkeypatch.setattr(sys, "argv", ["protonvpn", "status"])
+    with pytest.raises(RuntimeError, match="boom"):
+        cli.main()

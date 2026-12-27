@@ -13,6 +13,23 @@ SERVICE = "Proton VPN CLI"
 CHUNK_SIZE = 3000
 
 ERR_ITEM_NOT_FOUND = 44
+ERR_INTERACTION_NOT_ALLOWED = "-25308"
+
+
+class KeychainLocked(KeyringError):
+    """The login Keychain is locked and macOS can't ask to unlock it, e.g. over SSH."""
+
+    def __init__(self):
+        super().__init__(
+            "Your login keychain is locked, so your sign-in can't be read or saved. "
+            "Unlock it with `security unlock-keychain` (needed when you're signed in over SSH) and try again."
+        )
+
+
+def _error(stderr: str) -> KeyringError:
+    if ERR_INTERACTION_NOT_ALLOWED in stderr or "User interaction is not allowed" in stderr:
+        return KeychainLocked()
+    return KeyringError(stderr)
 
 
 def _security(*args, stdin=None) -> subprocess.CompletedProcess:
@@ -26,7 +43,7 @@ def _find(account: str) -> str:
     if result.returncode == ERR_ITEM_NOT_FOUND:
         raise KeyError(account)
     if result.returncode:
-        raise KeyringError(result.stderr.strip())
+        raise _error(result.stderr.strip())
     return result.stdout.strip()
 
 
@@ -87,7 +104,7 @@ class KeychainKeyring(Keyring):
         )
         result = _security("-i", stdin=commands)
         if result.stderr.strip():
-            raise KeyringError(result.stderr.strip())
+            raise _error(result.stderr.strip())
 
     @classmethod
     def _get_priority(cls) -> int:

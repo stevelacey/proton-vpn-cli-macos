@@ -34,7 +34,7 @@ from proton.vpn.core.api import ProtonVPNAPI
 from proton.vpn.core.registry import Registry
 
 from proton.vpn.macos import privileged
-from proton.vpn.macos.keychain import KeychainKeyring
+from proton.vpn.macos.keychain import KeychainKeyring, KeychainLocked
 
 
 def create_registry() -> Registry:
@@ -132,6 +132,28 @@ def _explain_port_forwarding():
 ISSUES = "https://github.com/stevelacey/proton-vpn-cli-macos/issues"
 
 
+def keychain_locked(exc) -> bool:
+    """Whether exc, or what it was raised from, is a locked Keychain."""
+    seen = set()
+    while exc is not None and id(exc) not in seen:
+        if isinstance(exc, KeychainLocked):
+            return True
+        seen.add(id(exc))
+        exc = exc.__cause__ or exc.__context__
+    return False
+
+
+@contextlib.contextmanager
+def explain_keychain_locked():
+    """Exits with what to do about a locked Keychain instead of Proton's unexpected error."""
+    try:
+        yield
+    except Exception as exc:  # pylint: disable=broad-except
+        if not keychain_locked(exc):
+            raise
+        sys.exit(f"Error: {KeychainLocked()}")
+
+
 def _report_errors_here():
     """
     Proton's CLI sends unexpected errors to its Linux support, which can't help with
@@ -149,6 +171,8 @@ def _report_errors_here():
 
         @staticmethod
         def echo(message=None, *args, **kwargs):
+            if isinstance(message, str) and "os=Linux" in message and keychain_locked(sys.exc_info()[1]):
+                return  # main() explains it
             if isinstance(message, str) and "os=Linux" in message:
                 message = message.split("If the error persists")[0] + f"If it persists, please open an issue: {ISSUES}"
             click.echo(message, *args, **kwargs)
@@ -210,7 +234,8 @@ def main():
         if command == "connect" and not {"--help", "-h"} & set(sys.argv):
             vpn.drop_dead_tunnel()
         # Skips the check for Proton's Linux GUI over D-Bus.
-        cli_main(allow_concurrency=True)
+        with explain_keychain_locked():
+            cli_main(allow_concurrency=True)
     if command in ("connect", "config"):
         vpn.keep_watching()
 

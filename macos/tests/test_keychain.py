@@ -132,3 +132,21 @@ def test_backend_is_preferred_and_valid():
     assert KeychainKeyring._get_priority() == 100
     assert KeychainKeyring._validate()
     assert json.loads(base64.b64decode(base64.b64encode(b"{}"))) == {}
+
+
+LOCKED = (
+    "security: SecKeychainItemCreateFromContent (<default>): User interaction is not allowed.\n"
+    "add-generic-password: returned -25308"
+)
+
+
+def test_set_explains_a_locked_keychain(security):
+    security.error = LOCKED
+    with pytest.raises(keychain.KeychainLocked, match="security unlock-keychain"):
+        KeychainKeyring()._set_item("session", {"a": 1})
+
+
+def test_get_explains_a_locked_keychain(monkeypatch):
+    monkeypatch.setattr(subprocess, "run", lambda *a, **kw: types.SimpleNamespace(returncode=36, stdout="", stderr=LOCKED))
+    with pytest.raises(keychain.KeychainLocked):
+        KeychainKeyring()._get_item("session")
