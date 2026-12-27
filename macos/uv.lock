@@ -517,6 +517,7 @@ dependencies = [
     { name = "proton-core", marker = "sys_platform == 'darwin'" },
     { name = "proton-vpn-api-core", marker = "sys_platform == 'darwin'" },
     { name = "proton-vpn-cli", marker = "sys_platform == 'darwin'" },
+    { name = "sentry-sdk", marker = "sys_platform == 'darwin'" },
 ]
 
 [package.dev-dependencies]
@@ -531,6 +532,7 @@ requires-dist = [
     { name = "proton-core", editable = "vendor/python-proton-core" },
     { name = "proton-vpn-api-core", editable = "vendor/python-proton-vpn-api-core" },
     { name = "proton-vpn-cli", editable = "../" },
+    { name = "sentry-sdk", specifier = "<3" },
 ]
 
 [package.metadata.requires-dev]
