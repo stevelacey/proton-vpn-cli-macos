@@ -8,8 +8,6 @@ dependencies = [
     "proton-core",
     "proton-vpn-api-core",
     "proton-vpn-cli",
-    # Proton's error reporting uses sentry_sdk.configure_scope, which 3.0 removed.
-    "sentry-sdk<3",
 ]
 
 [project.urls]

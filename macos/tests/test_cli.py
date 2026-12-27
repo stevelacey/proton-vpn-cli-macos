@@ -210,3 +210,18 @@ def test_main_passes_other_errors_on(proton_main, monkeypatch):
     monkeypatch.setattr(sys, "argv", ["protonvpn", "status"])
     with pytest.raises(RuntimeError, match="boom"):
         cli.main()
+
+
+def test_sentry_3_gets_configure_scope_back(monkeypatch):
+    import sentry_sdk
+    monkeypatch.delattr(sentry_sdk, "configure_scope")
+    cli._support_sentry_3()
+    with sentry_sdk.configure_scope() as scope:
+        assert scope is sentry_sdk.get_current_scope()
+
+
+def test_older_sentry_keeps_its_configure_scope():
+    import sentry_sdk
+    original = sentry_sdk.configure_scope
+    cli._support_sentry_3()
+    assert sentry_sdk.configure_scope is original

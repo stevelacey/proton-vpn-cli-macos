@@ -67,27 +67,15 @@ def build_platform(universal: bool) -> Path:
     return so
 
 
-def package_name(requirement: str) -> str:
-    return re.split(r"[\s<>=!~;\[]", requirement, maxsplit=1)[0].lower()
-
-
 def dependencies() -> list[str]:
-    """
-    What the bundled packages need from PyPI, from their installed metadata, plus our own
-    non-Proton dependencies, which replace theirs for the same package (e.g. a version cap).
-    """
-    ours = [
-        requirement for requirement in tomllib.loads((MACOS / "pyproject.toml").read_text())["project"]["dependencies"]
-        if not package_name(requirement).startswith("proton-")
-    ]
-    capped = {package_name(requirement) for requirement in ours}
-    found = list(ours)
+    """What the bundled packages need from PyPI, from their installed metadata."""
+    found = []
     for name in BUNDLED:
         for requirement in importlib.metadata.requires(name) or []:
             if "extra ==" in requirement:
                 continue
-            package = package_name(requirement)
-            if package.startswith("proton-") or package in LINUX_ONLY or package in capped:
+            package = re.split(r"[\s<>=!~;\[]", requirement, maxsplit=1)[0].lower()
+            if package.startswith("proton-") or package in LINUX_ONLY:
                 continue
             if requirement not in found:
                 found.append(requirement)

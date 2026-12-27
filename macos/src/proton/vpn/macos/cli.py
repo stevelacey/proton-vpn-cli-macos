@@ -180,6 +180,16 @@ def _report_errors_here():
     proton_cli.click = Click("click")
 
 
+def _support_sentry_3():
+    """
+    Proton's error reporting tags errors through sentry_sdk.configure_scope, which
+    sentry-sdk 3 removed, so put it back as the current scope it used to hand out.
+    """
+    import sentry_sdk  # pylint: disable=import-outside-toplevel
+    if not hasattr(sentry_sdk, "configure_scope"):
+        sentry_sdk.configure_scope = lambda: contextlib.nullcontext(sentry_sdk.get_current_scope())
+
+
 def install():
     """Plugs the macOS backends into Proton's api-core."""
     ProtonVPNAPI.create_registry = staticmethod(create_registry)
@@ -187,6 +197,7 @@ def install():
     _add_adult_content_netshield()
     _explain_port_forwarding()
     _report_errors_here()
+    _support_sentry_3()
 
     # Setting these up front stops the loader from importing the Linux
     # implementations that api-core declares as entry points.
