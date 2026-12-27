@@ -225,3 +225,24 @@ def test_older_sentry_keeps_its_configure_scope():
     original = sentry_sdk.configure_scope
     cli._support_sentry_3()
     assert sentry_sdk.configure_scope is original
+
+
+def test_crash_reports_go_to_our_sentry(monkeypatch):
+    from proton.vpn.core import usage
+    monkeypatch.setattr(usage, "DSN", "https://proton")
+    monkeypatch.setattr(usage, "PRIVACY_REPLACEMENTS", list(usage.PRIVACY_REPLACEMENTS))
+    monkeypatch.setattr(usage.UsageReporting, "_sanitize_event", usage.UsageReporting._sanitize_event)
+    cli._report_crashes_here()
+    cli._report_crashes_here()  # install() can run more than once
+    assert usage.DSN == cli.SENTRY_DSN
+    event = usage.UsageReporting._sanitize_event({"message": "/Users/someone/x"}, None, user_name="someone")
+    assert event["release"].startswith("proton-vpn-cli-macos@")
+    assert event["message"] == "/Users/<HIDDEN>/x"
+    assert len(usage.PRIVACY_REPLACEMENTS) == 4
+
+
+def test_dropped_crash_reports_stay_dropped(monkeypatch):
+    from proton.vpn.core import usage
+    monkeypatch.setattr(usage.UsageReporting, "_sanitize_event", staticmethod(lambda event, hint, **kw: None))
+    cli._report_crashes_here()
+    assert usage.UsageReporting._sanitize_event({}, None) is None

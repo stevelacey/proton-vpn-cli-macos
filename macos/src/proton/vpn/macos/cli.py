@@ -190,6 +190,36 @@ def _support_sentry_3():
         sentry_sdk.configure_scope = lambda: contextlib.nullcontext(sentry_sdk.get_current_scope())
 
 
+SENTRY_DSN = "https://873cb8b9587f2973f80f894bee5a4cba@o70065.ingest.us.sentry.io/4512673742061568"
+
+
+def _report_crashes_here():
+    """
+    Proton's anonymous crash reports go to their own Sentry, set up for their Linux app,
+    so send this fork's to its own project instead, tagged with its version.
+    """
+    import importlib.metadata  # pylint: disable=import-outside-toplevel
+    from proton.vpn.core import usage  # pylint: disable=import-outside-toplevel
+
+    usage.DSN = SENTRY_DSN
+    home = (r"\/Users\/{user}\/", r"/Users/<HIDDEN>/")
+    if home not in usage.PRIVACY_REPLACEMENTS:
+        usage.PRIVACY_REPLACEMENTS.append(home)  # Proton's only hides Linux home paths
+    release = f"proton-vpn-cli-macos@{importlib.metadata.version('proton-vpn-cli-macos')}"
+    sanitize = usage.UsageReporting._sanitize_event  # pylint: disable=protected-access
+    if getattr(sanitize, "sets_release", False):
+        return
+
+    def sanitize_event(event, hint, **kwargs):
+        event = sanitize(event, hint, **kwargs)
+        if event is not None:
+            event["release"] = release
+        return event
+
+    sanitize_event.sets_release = True
+    usage.UsageReporting._sanitize_event = staticmethod(sanitize_event)  # pylint: disable=protected-access
+
+
 def install():
     """Plugs the macOS backends into Proton's api-core."""
     ProtonVPNAPI.create_registry = staticmethod(create_registry)
@@ -198,6 +228,7 @@ def install():
     _explain_port_forwarding()
     _report_errors_here()
     _support_sentry_3()
+    _report_crashes_here()
 
     # Setting these up front stops the loader from importing the Linux
     # implementations that api-core declares as entry points.
