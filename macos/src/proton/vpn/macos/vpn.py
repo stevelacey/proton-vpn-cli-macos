@@ -458,7 +458,8 @@ def watched_path():
 def similar_server(dead):
     """
     The least busy server like one that's gone down: in the same country, with the same Secure Core,
-    Tor and P2P, on the same plan or a lower one, preferring its city.
+    Tor and P2P, on the same plan or a lower one, preferring its city. A Secure Core server also keeps
+    its entry country, which people pick for where it is.
     """
     found = next((logical for logical in logicals() if logical.get("Name") == dead), None)
     if not found:
@@ -470,6 +471,8 @@ def similar_server(dead):
         and logical.get("ExitCountry") == found.get("ExitCountry")
         and logical.get("Features", 0) & modes == found.get("Features", 0) & modes
         and logical.get("Tier", 0) <= found.get("Tier", 0)
+        and (not found.get("Features", 0) & SECURE_CORE_FEATURE
+             or logical.get("EntryCountry") == found.get("EntryCountry"))
     ]
     candidates.sort(key=lambda logical: (logical.get("City") != found.get("City"), logical.get("Score", 0)))
     return candidates[0]["Name"] if candidates else None
@@ -491,6 +494,11 @@ def reconnect(current):
                 or tunnel_alive():
             return
         server = similar_server(current["server"])
+        if not server and SECURE_CORE.search(current["server"] or ""):
+            # Connecting by country would drop Secure Core, or its entry country, without saying so.
+            print(f"The connection to {current['server']} stopped working and no other Secure Core server on "
+                  "its route is up; trying again shortly, or connect to another one yourself", flush=True)
+            return
         print(f"The connection to {current['server']} stopped working; connecting to "
               f"{server or current.get('country') or 'the fastest server'}", flush=True)
         if server:

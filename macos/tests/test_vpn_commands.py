@@ -488,6 +488,19 @@ def test_similar_server(server_list):
     assert vpn.similar_server("XX#1") is None
 
 
+def test_similar_server_keeps_a_secure_core_route(server_list):
+    servers = json.loads((server_list / "serverlist.json").read_text())
+    servers["LogicalServers"] = [
+        {"Name": f"{entry}-US#{n}", "EntryCountry": entry, "ExitCountry": "US", "Features": 1, "City": None,
+         "Status": status, "Tier": 2, "Score": score}
+        for entry, n, status, score in [("CH", 1, 1, 2), ("IS", 2, 1, 1), ("CH", 3, 1, 3), ("SE", 4, 1, 1)]
+    ] + [{"Name": "US#9", "ExitCountry": "US", "Features": 0, "Status": 1, "Tier": 2, "Score": 0}]
+    (server_list / "serverlist.json").write_text(json.dumps(servers))
+    # A better-scoring Icelandic entry or a regular server never replaces a Swiss one.
+    assert vpn.similar_server("CH-US#1") == "CH-US#3"
+    assert vpn.similar_server("SE-US#4") is None
+
+
 def test_network_up(monkeypatch):
     import subprocess
     calls = []
@@ -526,6 +539,15 @@ def test_reconnect_to_the_country_without_a_similar_server(reconnecting, monkeyp
     reconnecting.clear()
     vpn.reconnect({"state": "Dropped", "server": "CH#1"})
     assert reconnecting[1:] == [("connect",)]
+
+
+def test_reconnect_never_falls_back_from_secure_core(reconnecting, monkeypatch, capsys):
+    current = {"state": "Dropped", "server": "CH-US#1", "code": "US", "country": "United States"}
+    monkeypatch.setattr(vpn, "status", lambda: current)
+    monkeypatch.setattr(vpn, "similar_server", lambda name: None)
+    vpn.reconnect(current)
+    assert reconnecting == ["locked"]
+    assert "no other Secure Core server on its route is up" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("latest, alive", [

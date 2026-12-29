@@ -71,7 +71,8 @@ protonvpn connect --help
 - The kill switch is pf rules in their own anchor; `/etc/pf.conf` is left alone.
 - While you're connected, a LaunchAgent runs `protonvpn watch` in the background, as Proton's apps
   do while they're open. If the tunnel stops carrying traffic, say when its server goes down, it
-  reconnects to a similar server. It also keeps renewing the forwarded port, which Proton's server
+  reconnects to a similar server, and a Secure Core connection keeps its entry and exit country
+  (it waits for one to come back up rather than connecting without Secure Core). It also keeps renewing the forwarded port, which Proton's server
   only hands out for a minute at a time. It's added the first time you connect, and stops by itself
   when you disconnect.
 - Switching servers over a dead tunnel disconnects it first, rather than waiting out Proton's API
